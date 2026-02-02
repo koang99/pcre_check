@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PCRE 정규표현식 검증 & 성능 분석기</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+
+        .input-section {
+            margin-bottom: 25px;
+        }
+
+        .input-label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 1.1rem;
+        }
+
+        .pattern-input {
+            width: 100%;
+            padding: 15px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            transition: border-color 0.3s;
+        }
+
+        .pattern-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .pattern-input.error {
+            border-color: #f44336;
+        }
+
+        .pattern-input.valid {
+            border-color: #4caf50;
+        }
+
+        textarea.pattern-input {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .flags-section {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .flag-option {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .flag-option input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .flag-option label {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .validate-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        .validate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .result-section {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .result-section.show {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 성능 대시보드 스타일 */
+        .performance-dashboard {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+
+        .dashboard-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .performance-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .performance-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+
+        .performance-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .perf-label {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .perf-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .perf-unit {
+            font-size: 1rem;
+            color: #999;
+        }
+
+        .grade-display {
+            text-align: center;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+
+        .grade-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            margin: 0 auto 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+
+        .grade-label {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .grade-description {
+            font-size: 1rem;
+            color: #999;
+        }
+
+        .progress-bar-container {
+            background: #e0e0e0;
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+            position: relative;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .risk-meter {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .meter-title {
+            font-weight: 600;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .warnings-section {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .warning-item {
+            margin: 8px 0;
+            color: #856404;
+        }
+
+        .optimizations-section {
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .optimization-item {
+            margin: 8px 0;
+            color: #2e7d32;
+        }
+
+        .metrics-table {
+            width: 100%;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .metrics-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .metrics-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        .metrics-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .metrics-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .error-box {
+            background: #ffebee;
+            border-left: 4px solid #f44336;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .error-title {
+            color: #c62828;
+            font-weight: 600;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        .success-box {
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .success-title {
+            color: #2e7d32;
+            font-weight: 600;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        .matches-section {
+            margin-top: 20px;
+        }
+
+        .match-count {
+            background: #667eea;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            display: inline-block;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .match-item {
+            background: #f9f9f9;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .highlighted-text {
+            margin-top: 20px;
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .highlight {
+            background: #ffeb3b;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+
+        .examples-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f0f0f0;
+            border-radius: 10px;
+        }
+
+        .example-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .example-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .example-pattern {
+            font-family: 'Courier New', monospace;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .badge-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .badge-warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .badge-danger {
+            background: #f44336;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 PCRE 정규표현식 검증 & 성능 분석기</h1>
+            <p>정규표현식의 오류를 검증하고 성능을 최적화하세요</p>
+        </div>
+
+        <div class="main-card">
+            <div class="input-section">
+                <label class="input-label">정규표현식 패턴</label>
+                <div class="input-group">
+                    <input type="text" id="pattern" class="pattern-input"
+                           placeholder="예: ^[a-zA-Z0-9]+@[a-zA-Z0-9]+\.[a-zA-Z]{2,}$"
+                           autocomplete="off">
+                </div>
+                <div class="flags-section">
+                    <div class="flag-option">
+                        <input type="checkbox" id="flag-i" value="i">
+                        <label for="flag-i">i (대소문자 무시)</label>
+                    </div>
+                    <div class="flag-option">
+                        <input type="checkbox" id="flag-m" value="m">
+                        <label for="flag-m">m (다중 행)</label>
+                    </div>
+                    <div class="flag-option">
+                        <input type="checkbox" id="flag-s" value="s">
+                        <label for="flag-s">s (. 이 개행 포함)</label>
+                    </div>
+                    <div class="flag-option">
+                        <input type="checkbox" id="flag-x" value="x">
+                        <label for="flag-x">x (공백 무시)</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-section">
+                <label class="input-label">테스트 문자열 (선택사항)</label>
+                <textarea id="test-string" class="pattern-input"
+                          placeholder="정규표현식으로 매칭할 테스트 문자열을 입력하세요..."></textarea>
+            </div>
+
+            <button class="validate-btn" onclick="validateRegex()">🚀 검증 및 분석 시작</button>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px;">분석 중...</p>
+            </div>
+
+            <div class="result-section" id="result-section">
+                <!-- 결과가 여기에 표시됩니다 -->
+            </div>
+        </div>
+
+        <div class="main-card examples-section">
+            <h3 style="font-weight: 600; margin-bottom: 15px;">📝 예제 패턴</h3>
+
+            <h4 style="color: #4caf50; margin: 15px 0 10px 0; font-size: 1rem;">✅ 효율적인 패턴 (등급 A-B)</h4>
+
+            <div class="example-item" onclick="loadExampleById('simple-word')">
+                <div class="example-pattern">^hello$</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 A - 가장 간단한 패턴</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('digit-pattern')">
+                <div class="example-pattern">^\d{3}-\d{4}$</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 A - 전화번호 뒷자리 (123-4567)</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('email-simple')">
+                <div class="example-pattern">^\w+@\w+\.\w+$</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 A - 간단한 이메일 검증</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('date-pattern')">
+                <div class="example-pattern">\d{4}-\d{2}-\d{2}</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 A - 날짜 형식 (YYYY-MM-DD)</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('ip-address')">
+                <div class="example-pattern">^(?:\d{1,3}\.){3}\d{1,3}$</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 B - IP 주소 (비캡처 그룹 사용)</div>
+            </div>
+
+            <h4 style="color: #ff9800; margin: 20px 0 10px 0; font-size: 1rem;">⚠️ 보통 부하 패턴 (등급 C-D)</h4>
+
+            <div class="example-item" onclick="loadExampleById('email-complex')">
+                <div class="example-pattern">^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 C - 복잡한 이메일 검증</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('url-pattern')">
+                <div class="example-pattern">^(https?://)?(www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(/.*)?$</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 C - URL 매칭 (캡처 그룹 포함)</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('html-tag')">
+                <div class="example-pattern">&lt;(\w+)&gt;[^&lt;]*&lt;/\1&gt;</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 D - HTML 태그 매칭 (백레퍼런스 사용)</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('greedy-pattern')">
+                <div class="example-pattern">.*test.*end</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 D - 탐욕적 수량자 사용</div>
+            </div>
+
+            <h4 style="color: #f44336; margin: 20px 0 10px 0; font-size: 1rem;">🚨 위험한 패턴 (등급 F)</h4>
+
+            <div class="example-item" onclick="loadExampleById('catastrophic-1')">
+                <div class="example-pattern" style="color: #f44336;">(a+)+b</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 F - 캐타스트로픽 백트래킹 (중첩 수량자)</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('catastrophic-2')">
+                <div class="example-pattern" style="color: #f44336;">(a|a)*</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 F - 중복된 alternation + 수량자</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('multiple-greedy')">
+                <div class="example-pattern" style="color: #f44336;">.*.*.*test</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 F - 중복된 탐욕적 패턴</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('nested-groups')">
+                <div class="example-pattern" style="color: #ff9800;">((a+)|(b+))*(c+)</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">등급 D - 복잡한 중첩 그룹</div>
+            </div>
+
+            <h4 style="color: #2196f3; margin: 20px 0 10px 0; font-size: 1rem;">🔧 최적화 비교 예제</h4>
+
+            <div class="example-item" onclick="loadExampleById('before-optimize')">
+                <div class="example-pattern">([0-9]+)-([0-9]+)-([0-9]+)</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">최적화 전 - 불필요한 캡처 그룹</div>
+            </div>
+
+            <div class="example-item" onclick="loadExampleById('after-optimize')">
+                <div class="example-pattern">\d+-\d+-\d+</div>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 5px;">최적화 후 - 단축 문자 클래스, 비캡처</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 예제 패턴 데이터
+        const examples = {
+            'simple-word': {
+                pattern: '^hello$',
+                testString: 'hello'
+            },
+            'digit-pattern': {
+                pattern: String.raw`^\d{3}-\d{4}$`,
+                testString: '123-4567'
+            },
+            'email-simple': {
+                pattern: String.raw`^\w+@\w+\.\w+$`,
+                testString: 'test@example.com'
+            },
+            'date-pattern': {
+                pattern: String.raw`\d{4}-\d{2}-\d{2}`,
+                testString: 'Today is 2024-01-15 and tomorrow is 2024-01-16'
+            },
+            'ip-address': {
+                pattern: String.raw`^(?:\d{1,3}\.){3}\d{1,3}$`,
+                testString: '192.168.1.1'
+            },
+            'email-complex': {
+                pattern: String.raw`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`,
+                testString: 'user.name+tag@example.co.kr'
+            },
+            'url-pattern': {
+                pattern: String.raw`^(https?://)?(www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(/.*)?$`,
+                testString: 'https://www.example.com/path/to/page'
+            },
+            'html-tag': {
+                pattern: String.raw`<(\w+)>[^<]*</\1>`,
+                testString: '<div>Hello World</div>'
+            },
+            'greedy-pattern': {
+                pattern: '.*test.*end',
+                testString: 'start test middle test end'
+            },
+            'catastrophic-1': {
+                pattern: '(a+)+b',
+                testString: 'aaaaaaaaaaaaaaaaaac'
+            },
+            'catastrophic-2': {
+                pattern: '(a|a)*',
+                testString: 'aaaaaaaaaa'
+            },
+            'multiple-greedy': {
+                pattern: '.*.*.*test',
+                testString: 'this is a test string'
+            },
+            'nested-groups': {
+                pattern: '((a+)|(b+))*(c+)',
+                testString: 'aaabbbaaaccc'
+            },
+            'before-optimize': {
+                pattern: '([0-9]+)-([0-9]+)-([0-9]+)',
+                testString: '2024-01-15'
+            },
+            'after-optimize': {
+                pattern: String.raw`\d+-\d+-\d+`,
+                testString: '2024-01-15'
+            }
+        };
+
+        function loadExampleById(exampleId) {
+            const example = examples[exampleId];
+            if (example) {
+                document.getElementById('pattern').value = example.pattern;
+                document.getElementById('test-string').value = example.testString;
+                validateRegex();
+            }
+        }
+
+        function loadExample(pattern, testString) {
+            document.getElementById('pattern').value = pattern;
+            document.getElementById('test-string').value = testString;
+            validateRegex();
+        }
+
+        async function validateRegex() {
+            const pattern = document.getElementById('pattern').value;
+            const testString = document.getElementById('test-string').value;
+            const flags = Array.from(document.querySelectorAll('.flag-option input:checked')).map(el => el.value);
+
+            const resultSection = document.getElementById('result-section');
+            const loading = document.getElementById('loading');
+            const patternInput = document.getElementById('pattern');
+
+            loading.classList.add('show');
+            resultSection.classList.remove('show');
+            patternInput.className = 'pattern-input';
+
+            try {
+                const response = await fetch('/validate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        pattern: pattern,
+                        test_string: testString,
+                        flags: flags
+                    })
+                });
+
+                const result = await response.json();
+                displayResult(result);
+
+            } catch (error) {
+                displayError('서버 오류가 발생했습니다: ' + error.message);
+            } finally {
+                loading.classList.remove('show');
+            }
+        }
+
+        function displayResult(result) {
+            const resultSection = document.getElementById('result-section');
+            const patternInput = document.getElementById('pattern');
+            let html = '';
+
+            if (result.valid) {
+                patternInput.classList.add('valid');
+
+                // 성능 대시보드
+                if (result.performance) {
+                    const perf = result.performance;
+
+                    html += `
+                        <div class="performance-dashboard">
+                            <div class="dashboard-title">
+                                📊 성능 분석 결과
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 20px;">
+                                <div class="grade-display">
+                                    <div class="grade-circle" style="background: ${perf.grade_color}">
+                                        ${perf.complexity_grade}
+                                    </div>
+                                    <div class="grade-label">복잡도 등급</div>
+                                    <div class="grade-description">${perf.complexity_level}</div>
+                                </div>
+
+                                <div class="performance-grid">
+                                    <div class="performance-card">
+                                        <div class="perf-label">복잡도 점수</div>
+                                        <div class="perf-value">${perf.complexity_score}<span class="perf-unit">/100</span></div>
+                                    </div>
+                                    <div class="performance-card">
+                                        <div class="perf-label">백트래킹 위험도</div>
+                                        <div class="perf-value" style="color: ${perf.backtracking_risk === '매우 높음' ? '#f44336' : perf.backtracking_risk === '높음' ? '#ff9800' : '#4caf50'}; font-size: 1.3rem;">
+                                            ${perf.backtracking_risk}
+                                        </div>
+                                    </div>
+                                    ${perf.compile_time ? `
+                                    <div class="performance-card">
+                                        <div class="perf-label">컴파일 시간</div>
+                                        <div class="perf-value">${perf.compile_time.toFixed(3)}<span class="perf-unit">ms</span></div>
+                                    </div>
+                                    ` : ''}
+                                    ${perf.match_time ? `
+                                    <div class="performance-card">
+                                        <div class="perf-label">매칭 시간</div>
+                                        <div class="perf-value">${perf.match_time.toFixed(3)}<span class="perf-unit">ms</span></div>
+                                    </div>
+                                    ` : ''}
+                                </div>
+                            </div>
+
+                            <div class="risk-meter">
+                                <div class="meter-title">백트래킹 위험도 게이지</div>
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar-fill" style="width: ${perf.risk_score}%; background: linear-gradient(90deg, ${perf.risk_score < 30 ? '#4caf50' : perf.risk_score < 70 ? '#ff9800' : '#f44336'}, ${perf.risk_score < 30 ? '#8bc34a' : perf.risk_score < 70 ? '#ffc107' : '#e53935'});">
+                                        ${perf.risk_score}%
+                                    </div>
+                                </div>
+                            </div>
+
+                            ${perf.warnings && perf.warnings.length > 0 ? `
+                            <div class="warnings-section">
+                                <div style="font-weight: 600; margin-bottom: 10px;">⚠️ 경고 사항</div>
+                                ${perf.warnings.map(w => `<div class="warning-item">${escapeHtml(w)}</div>`).join('')}
+                            </div>
+                            ` : ''}
+
+                            ${perf.optimizations && perf.optimizations.length > 0 ? `
+                            <div class="optimizations-section">
+                                <div style="font-weight: 600; margin-bottom: 10px;">💡 최적화 제안</div>
+                                ${perf.optimizations.map(o => `<div class="optimization-item">${escapeHtml(o)}</div>`).join('')}
+                            </div>
+                            ` : ''}
+
+                            <div class="metrics-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>성능 지표</th>
+                                            <th>값</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>패턴 길이</td>
+                                            <td>${perf.pattern_length} 문자</td>
+                                        </tr>
+                                        ${perf.metrics.capture_groups !== undefined ? `
+                                        <tr>
+                                            <td>캡처 그룹 수</td>
+                                            <td>${perf.metrics.capture_groups}개 ${perf.metrics.capture_groups > 10 ? '<span class="badge badge-warning">많음</span>' : '<span class="badge badge-success">적정</span>'}</td>
+                                        </tr>
+                                        ` : ''}
+                                        ${perf.metrics.alternations !== undefined ? `
+                                        <tr>
+                                            <td>Alternation (|) 사용</td>
+                                            <td>${perf.metrics.alternations}개</td>
+                                        </tr>
+                                        ` : ''}
+                                        ${perf.metrics.backreferences !== undefined ? `
+                                        <tr>
+                                            <td>백레퍼런스</td>
+                                            <td>${perf.metrics.backreferences}개 ${perf.metrics.backreferences > 0 ? '<span class="badge badge-warning">주의</span>' : ''}</td>
+                                        </tr>
+                                        ` : ''}
+                                        ${perf.metrics.lookarounds !== undefined ? `
+                                        <tr>
+                                            <td>Lookahead/Lookbehind</td>
+                                            <td>${perf.metrics.lookarounds}개</td>
+                                        </tr>
+                                        ` : ''}
+                                        ${perf.metrics.estimated_memory !== undefined ? `
+                                        <tr>
+                                            <td>예상 메모리 사용량</td>
+                                            <td>${perf.metrics.estimated_memory} bytes</td>
+                                        </tr>
+                                        ` : ''}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                html += `
+                    <div class="success-box">
+                        <div class="success-title">✅ 유효한 정규표현식입니다</div>
+                    </div>
+                `;
+
+                // 매칭 결과
+                if (result.matches && result.matches.length > 0) {
+                    html += `
+                        <div class="matches-section">
+                            <div class="match-count">
+                                ${result.match_count}개의 매칭 결과를 찾았습니다
+                            </div>
+                    `;
+
+                    result.matches.forEach((match, index) => {
+                        html += `
+                            <div class="match-item">
+                                <div style="font-weight: 600; color: #667eea; margin-bottom: 10px;">매칭 #${index + 1}</div>
+                                <div style="background: #fff3cd; padding: 10px; border-radius: 5px; font-family: 'Courier New', monospace; margin: 10px 0;">
+                                    ${escapeHtml(match.full_match)}
+                                </div>
+                                <div style="font-size: 0.9rem; color: #666;">위치: ${match.start} ~ ${match.end}</div>
+                        `;
+
+                        if (match.groups && match.groups.length > 0) {
+                            html += `<div style="margin-top: 10px;"><strong>캡처 그룹:</strong>`;
+                            match.groups.forEach(group => {
+                                html += `
+                                    <div style="background: #e3f2fd; padding: 8px 12px; border-radius: 5px; margin: 5px 0; font-family: 'Courier New', monospace; font-size: 0.9rem;">
+                                        그룹 ${group.index}: "${escapeHtml(group.value)}"
+                                    </div>
+                                `;
+                            });
+                            html += `</div>`;
+                        }
+
+                        html += `</div>`;
+                    });
+
+                    html += `</div>`;
+
+                    // 하이라이트된 텍스트
+                    html += `
+                        <div class="highlighted-text">
+                            <div style="font-weight: 600; margin-bottom: 10px;">🎨 매칭 결과 시각화</div>
+                            <div style="font-family: 'Courier New', monospace; white-space: pre-wrap; line-height: 1.6;">
+                                ${highlightMatches(document.getElementById('test-string').value, result.matches)}
+                            </div>
+                        </div>
+                    `;
+                } else if (result.no_match_message) {
+                    html += `
+                        <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; border-radius: 8px;">
+                            ⚠️ ${result.no_match_message}
+                        </div>
+                    `;
+                }
+
+            } else {
+                patternInput.classList.add('error');
+
+                html += `
+                    <div class="error-box">
+                        <div class="error-title">❌ 정규표현식 오류</div>
+                        <div style="font-family: 'Courier New', monospace; margin: 10px 0; padding: 10px; background: white; border-radius: 5px;">
+                            ${escapeHtml(result.error)}
+                        </div>
+                `;
+
+                if (result.error_details && result.error_details.suggestions) {
+                    html += `
+                        <div style="margin-top: 15px;">
+                            <strong>해결 방법:</strong>
+                            ${result.error_details.suggestions.map(s => `
+                                <div style="margin: 8px 0; padding-left: 20px; position: relative;">
+                                    <span style="position: absolute; left: 0;">💡</span>
+                                    ${escapeHtml(s)}
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+
+                html += `</div>`;
+            }
+
+            resultSection.innerHTML = html;
+            resultSection.classList.add('show');
+        }
+
+        function highlightMatches(text, matches) {
+            if (!matches || matches.length === 0) return escapeHtml(text);
+
+            let result = '';
+            let lastIndex = 0;
+
+            const sortedMatches = matches.sort((a, b) => a.start - b.start);
+
+            sortedMatches.forEach(match => {
+                result += escapeHtml(text.substring(lastIndex, match.start));
+                result += `<span class="highlight">${escapeHtml(text.substring(match.start, match.end))}</span>`;
+                lastIndex = match.end;
+            });
+
+            result += escapeHtml(text.substring(lastIndex));
+            return result;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function displayError(message) {
+            const resultSection = document.getElementById('result-section');
+            resultSection.innerHTML = `
+                <div class="error-box">
+                    <div class="error-title">❌ 오류</div>
+                    <div>${escapeHtml(message)}</div>
+                </div>
+            `;
+            resultSection.classList.add('show');
+        }
+
+        document.getElementById('pattern').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                validateRegex();
+            }
+        });
+    </script>
+</body>
+</html>
